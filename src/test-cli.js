@@ -1,7 +1,7 @@
 import { spawn } from "child_process";
 
 console.log("Testing CLI parser logic with invalid duration...");
-const child = spawn("node", ["src/index.js", "--watch", "--duration-hours", "invalid"], { shell: true });
+const child = spawn(process.execPath, ["src/index.js", "--watch", "--duration-hours", "invalid"], { shell: false });
 let output = "";
 child.stderr.on("data", d => output += d);
 child.on("close", (code) => {
