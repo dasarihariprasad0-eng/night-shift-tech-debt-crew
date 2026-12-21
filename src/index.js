@@ -77,8 +77,9 @@ async function main() {
   process.on("SIGTERM", () => handleShutdown("SIGTERM"));
 
   let cycleCount = 0;
+  let shouldContinue = true;
 
-  while (!isShuttingDown) {
+  while (shouldContinue) {
     const elapsedMs = Date.now() - startTime;
     if (elapsedMs >= maxDurationMs) {
       console.log(`⏱️ Configured duration of ${durationHours} hour(s) reached. Stopping autonomous mode.`);
@@ -123,7 +124,8 @@ async function main() {
       console.log(`✅ Cycle #${cycleCount} completed successfully in ${Math.round(cycleDurationMs / 1000)}s.`);
     }
 
-    if (isShuttingDown) {
+    shouldContinue = !isShuttingDown;
+    if (!shouldContinue) {
       break;
     }
 
@@ -145,6 +147,8 @@ async function main() {
     while ((Date.now() - sleepStart) < nextInterval && !isShuttingDown) {
       await new Promise(resolve => setTimeout(resolve, sleepSliceMs));
     }
+
+    shouldContinue = !isShuttingDown;
   }
 
   console.log("🌙 Night Shift Autonomous Mode finished gracefully.");
