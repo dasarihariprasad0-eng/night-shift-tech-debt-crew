@@ -7,8 +7,8 @@ import { fetchSonarIssues } from "../src/sonar.js";
 import { invokeTirion } from "../src/integrations/tirion.js";
 import { runNightShiftWorkflow } from "../src/orchestration/workflow.js";
 
-// --- 1. Checkpoint & Logging Tests ---
-test("Checkpoint & Logging module test", async () => {
+// --- 1. Checkpoint & Logging Tests (including error paths & malformed JSON) ---
+test("Checkpoint & Logging module test - valid and invalid", async () => {
   ensureRunsDir();
   const runId = "test-run-" + Date.now();
   
@@ -19,6 +19,11 @@ test("Checkpoint & Logging module test", async () => {
 
   const missing = loadCheckpoint("non-existent-run-id");
   assert.strictEqual(missing, null);
+
+  const badRunId = "bad-run-" + Date.now();
+  fs.writeFileSync(path.resolve("runs", `${badRunId}-checkpoint.json`), "INVALID JSON {{{{", "utf-8");
+  const badLoaded = loadCheckpoint(badRunId);
+  assert.strictEqual(badLoaded, null);
 
   logEvent(runId, "TEST_LOG", { message: "hello logging" });
   const logPath = path.resolve("runs", `${runId}-run.log`);
@@ -41,7 +46,7 @@ test("SonarQube API scanner test - missing token", async () => {
   }
 });
 
-test("SonarQube API scanner test - mock API response", async () => {
+test("SonarQube API scanner test - mock API response with pagination", async () => {
   const oldToken = process.env.SONAR_TOKEN;
   process.env.SONAR_TOKEN = "dummy-token-for-test";
 
@@ -106,7 +111,7 @@ test("Tirion CLI invocation test with mock execution", async () => {
   assert.strictEqual(typeof result.success, "boolean");
 });
 
-// --- 4. Workflow Tests (Mocked Scan, Planning & Execution) ---
+// --- 4. Workflow Tests ---
 test("Workflow test - no issues found path", async () => {
   const oldToken = process.env.SONAR_TOKEN;
   process.env.SONAR_TOKEN = "dummy-token";
