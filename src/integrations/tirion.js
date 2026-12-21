@@ -1,5 +1,4 @@
 import { spawn } from "child_process";
-import path from "path";
 
 const TIRION_EXEC = "C:\\Users\\CHANDU\\AppData\\Local\\Programs\\tirion\\tirion.exe";
 
@@ -8,7 +7,7 @@ const TIRION_EXEC = "C:\\Users\\CHANDU\\AppData\\Local\\Programs\\tirion\\tirion
  * Never interpolates untrusted strings into a shell command.
  */
 export async function invokeTirion(taskPrompt, options = {}) {
-  const timeoutMs = options.timeoutMs || 120000;
+  const timeoutMs = options.timeoutMs || 300000;
   const cwd = options.cwd || process.cwd();
 
   console.log("🛠️ Invoking Tirion CLI with absolute executable path...");
