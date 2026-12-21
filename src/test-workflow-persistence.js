@@ -1,19 +1,47 @@
-import { saveCheckpoint, loadCheckpoint, logEvent } from "./orchestration/checkpoint.js";
-import fs from "fs";
+import { test } from "node:test";
+import assert from "node:assert";
+import { runNightShiftWorkflow } from "../src/orchestration/workflow.js";
+import { saveCheckpoint } from "../src/orchestration/checkpoint.js";
 
-console.log("Testing checkpoint persistence and atomic writes...");
-const testRunId = "test-atomic-" + Date.now();
+test("Workflow test - issue selected and planning/tirion branch", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      issues: [
+        { key: "ISSUE-101", rule: "js:S100", message: "Fix naming convention", component: "src/index.js" }
+      ]
+    })
+  });
 
-saveCheckpoint(testRunId, { stage: "SCANNED", issues: [{ key: "ISSUE-1" }] });
-const loaded1 = loadCheckpoint(testRunId);
-console.log("Checkpoint loaded after save:", loaded1 && loaded1.stage === "SCANNED" ? "PASS" : "FAIL");
+  const runId = "workflow-test-issue-" + Date.now();
+  try {
+    const res = await runNightShiftWorkflow(runId);
+    assert.strictEqual(res.success, true);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
 
-// Test updating checkpoint
-saveCheckpoint(testRunId, { stage: "PLANNING_COMPLETE", issues: [{ key: "ISSUE-1" }], plan: "Fix it" });
-const loaded2 = loadCheckpoint(testRunId);
-console.log("Checkpoint loaded after update:", loaded2 && loaded2.stage === "PLANNING_COMPLETE" ? "PASS" : "FAIL");
+test("Workflow test - issue with resume from ISSUE_SELECTED stage", async () => {
+  const runId = "workflow-test-resume-selected-" + Date.now();
+  saveCheckpoint(runId, {
+    stage: "ISSUE_SELECTED",
+    selectedIssue: { key: "ISSUE-102", rule: "js:S101", message: "Class naming", component: "src/app.js" }
+  });
 
-// Test logging
-logEvent(testRunId, "TEST_EVENT", { detail: "atomic test" });
-const logExists = fs.existsSync(`runs/${testRunId}-run.log`);
-console.log("Log file generation:", logExists ? "PASS" : "FAIL");
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ issues: [] })
+  });
+
+  try {
+    const res = await runNightShiftWorkflow(runId, runId);
+    assert.strictEqual(res.success, true);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
