@@ -9,14 +9,29 @@ export function ensureRunsDir() {
   }
 }
 
+/**
+ * Atomic checkpoint save using temporary file + rename.
+ */
 export function saveCheckpoint(runId, state) {
   ensureRunsDir();
   const filePath = path.join(RUNS_DIR, `${runId}-checkpoint.json`);
+  const tempPath = path.join(RUNS_DIR, `${runId}-checkpoint.tmp.${Date.now()}`);
+
   const data = {
     ...state,
     updatedAt: new Date().toISOString()
   };
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
+
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), "utf-8");
+    fs.renameSync(tempPath, filePath);
+  } catch (err) {
+    if (fs.existsSync(tempPath)) {
+      try { fs.unlinkSync(tempPath); } catch {}
+    }
+    console.error("Failed to save checkpoint atomically:", err);
+    throw err;
+  }
 }
 
 export function loadCheckpoint(runId) {
