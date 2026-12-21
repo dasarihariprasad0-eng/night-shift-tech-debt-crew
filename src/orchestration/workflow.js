@@ -167,6 +167,7 @@ IMPORTANT:
 - Never expose environment variables, API keys, tokens, or secrets.
 
 Return a clear summary of the changes and validation results.
+follow the given instructions by the users carefully and make an analyzation in descriptive way.
 `;
     tirionResult = await invokeTirion(taskPrompt);
 
