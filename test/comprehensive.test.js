@@ -7,7 +7,7 @@ import { fetchSonarIssues } from "../src/sonar.js";
 import { invokeTirion } from "../src/integrations/tirion.js";
 import { runNightShiftWorkflow } from "../src/orchestration/workflow.js";
 
-// --- 1. Checkpoint & Logging Tests (including error paths & malformed JSON) ---
+// --- 1. Checkpoint & Logging Tests ---
 test("Checkpoint & Logging module test - valid and invalid", async () => {
   ensureRunsDir();
   const runId = "test-run-" + Date.now();
