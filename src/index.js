@@ -19,16 +19,16 @@ async function main() {
     } else if (args[i] === "--watch") {
       watchMode = true;
     } else if (args[i] === "--duration-hours") {
-      const val = parseFloat(args[i + 1]);
-      if (isNaN(val) || !isFinite(val) || val <= 0) {
+      const val = Number.parseFloat(args[i + 1]);
+      if (Number.isNaN(val) || !Number.isFinite(val) || val <= 0) {
         console.error("❌ Error: --duration-hours requires a positive finite number.");
         process.exit(1);
       }
       durationHours = val;
       i++;
     } else if (args[i] === "--interval-minutes") {
-      const val = parseFloat(args[i + 1]);
-      if (isNaN(val) || !isFinite(val) || val <= 0) {
+      const val = Number.parseFloat(args[i + 1]);
+      if (Number.isNaN(val) || !Number.isFinite(val) || val <= 0) {
         console.error("❌ Error: --interval-minutes requires a positive finite number.");
         process.exit(1);
       }
