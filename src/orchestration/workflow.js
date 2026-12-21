@@ -134,7 +134,40 @@ export async function runNightShiftWorkflow(runId = "run-" + Date.now(), resumeR
     console.log("🛠️ Delegating fix to real Tirion CLI...");
     logEvent(runId, "TIRION_START", { issueKey: selectedIssue.key });
 
-    const taskPrompt = `Fix SonarQube issue ${selectedIssue.key}: ${selectedIssue.message} in component ${selectedIssue.component}. Remediation plan: ${plan}`;
+    const taskPrompt = `
+You are the Tirion Coding Agent in Night Shift Tech Debt Crew.
+
+YOUR TASK:
+Fix this real SonarQube issue safely.
+
+Issue key: ${selectedIssue.key}
+Rule: ${selectedIssue.rule}
+Description: ${selectedIssue.message}
+Affected component: ${selectedIssue.component}
+
+OMEGA REMEDIATION PLAN:
+${plan}
+
+INSTRUCTIONS:
+1. Inspect the affected source file before making changes.
+2. Use supported shell commands such as Get-Content to read files.
+3. Do not repeatedly call read_slice if it returns invalid arguments.
+4. Identify the exact code responsible for the issue.
+5. Make the smallest safe code change that resolves the issue.
+6. Do not modify unrelated files.
+7. Do not modify tests merely to hide the issue.
+8. Preserve existing application behavior.
+9. Run an appropriate validation command after editing.
+10. Report the exact files changed and explain the fix.
+
+IMPORTANT:
+- Do not claim success if no code was changed.
+- Do not invent file paths or code.
+- If the affected file cannot be identified, report the problem.
+- Never expose environment variables, API keys, tokens, or secrets.
+
+Return a clear summary of the changes and validation results.
+`;
     tirionResult = await invokeTirion(taskPrompt);
 
     logEvent(runId, "TIRION_COMPLETE", tirionResult);
