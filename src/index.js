@@ -1,8 +1,9 @@
 import { runNightShiftWorkflow } from "./orchestration/workflow.js";
 import { logEvent, ensureRunsDir } from "./orchestration/checkpoint.js";
+import path from "path";
 
-function parseArguments() {
-  const args = process.argv.slice(2);
+export function parseArguments(argv = process.argv.slice(2)) {
+  const args = argv;
   let resumeRunId = null;
   let watchMode = false;
   let durationHours = 6;
@@ -36,6 +37,7 @@ function parseArguments() {
       i++;
     }
   }
+
   return { resumeRunId, watchMode, durationHours, intervalMinutes };
 }
 
@@ -43,76 +45,33 @@ async function handleResume(resumeRunId) {
   console.log(`🌙 Night Shift Tech Debt Crew resuming run: ${resumeRunId}...`);
   const result = await runNightShiftWorkflow(resumeRunId, resumeRunId);
   console.log("✨ Resumed workflow result:", result);
+  return result;
 }
 
 async function handleWorkflowRun() {
   console.log("🌙 Night Shift Tech Debt Crew starting workflow...");
   const result = await runNightShiftWorkflow();
   console.log("✨ Workflow result:", result);
+  return result;
 }
 
-function setupShutdownHandlers(sessionRunId) {
-  let isShuttingDown = false;
+class ShutdownManager {
+  constructor() {
+    this.isShuttingDown = false;
+  }
 
-  const handleShutdown = (signal) => {
-    if (isShuttingDown) {
+  handleShutdown(sessionRunId, signal) {
+    if (this.isShuttingDown) {
       console.log("\n⚠️ Force quitting...");
       process.exit(1);
     }
-    isShuttingDown = true;
+    this.isShuttingDown = true;
     console.log(`\n🛑 Graceful shutdown requested (${signal}). Waiting for current cycle to finish...`);
     logEvent(sessionRunId, "SHUTDOWN_REQUESTED", { signal });
-  };
-
-  process.on("SIGINT", () => handleShutdown("SIGINT"));
-  process.on("SIGTERM", () => handleShutdown("SIGTERM"));
-
-  return {
-    isShuttingDown: () => isShuttingDown
-  };
+  }
 }
 
-async function executeCycle(cycleCount, sessionRunId) {
-  const cycleRunId = `run-${Date.now()}-c${cycleCount}`;
-  const cycleStartTimeIso = new Date().toISOString();
-  console.log(`\n--- Starting Autonomous Cycle #${cycleCount} (Run ID: ${cycleRunId}) at ${cycleStartTimeIso} ---`);
-  logEvent(sessionRunId, "CYCLE_START", { cycleCount, cycleRunId, cycleStartTime: cycleStartTimeIso });
-
-  const cycleStartTimestamp = Date.now();
-  let cycleResult = null;
-  let cycleError = null;
-
-  try {
-    cycleResult = await runNightShiftWorkflow(cycleRunId);
-  } catch (err) {
-    cycleError = err.message;
-    console.error(`❌ Cycle #${cycleCount} failed:`, cycleError);
-  }
-
-  const cycleEndTimeIso = new Date().toISOString();
-  const cycleDurationMs = Date.now() - cycleStartTimestamp;
-
-  logEvent(sessionRunId, "CYCLE_COMPLETE", {
-    cycleCount,
-    cycleRunId,
-    cycleStartTime: cycleStartTimeIso,
-    cycleEndTime: cycleEndTimeIso,
-    durationMs: cycleDurationMs,
-    success: !cycleError,
-    result: cycleResult,
-    error: cycleError
-  });
-
-  if (cycleError) {
-    console.log(`❌ Cycle #${cycleCount} completed with error in ${Math.round(cycleDurationMs / 1000)}s.`);
-  } else {
-    console.log(`✅ Cycle #${cycleCount} completed successfully in ${Math.round(cycleDurationMs / 1000)}s.`);
-  }
-
-  return { cycleResult, cycleError };
-}
-
-async function runAutonomousLoop(durationHours, intervalMinutes) {
+export async function runAutonomousLoop(durationHours, intervalMinutes) {
   ensureRunsDir();
   const sessionRunId = "session-" + Date.now();
   console.log(`🌙🌙 Night Shift Autonomous Mode Started 🌙🌙`);
@@ -122,7 +81,12 @@ async function runAutonomousLoop(durationHours, intervalMinutes) {
   const maxDurationMs = durationHours * 3600 * 1000;
   const intervalMs = intervalMinutes * 60 * 1000;
 
-  const shutdownManager = setupShutdownHandlers(sessionRunId);
+  const shutdownManager = new ShutdownManager();
+
+  const handleSigint = () => shutdownManager.handleShutdown(sessionRunId, "SIGINT");
+  const handleSigterm = () => shutdownManager.handleShutdown(sessionRunId, "SIGTERM");
+  process.on("SIGINT", handleSigint);
+  process.on("SIGTERM", handleSigterm);
 
   let cycleCount = 0;
   let shouldContinue = true;
@@ -136,9 +100,43 @@ async function runAutonomousLoop(durationHours, intervalMinutes) {
     }
 
     cycleCount++;
-    await executeCycle(cycleCount, sessionRunId);
+    const cycleRunId = `run-${Date.now()}-c${cycleCount}`;
+    const cycleStartTimeIso = new Date().toISOString();
+    console.log(`\n--- Starting Autonomous Cycle #${cycleCount} (Run ID: ${cycleRunId}) at ${cycleStartTimeIso} ---`);
+    logEvent(sessionRunId, "CYCLE_START", { cycleCount, cycleRunId, cycleStartTime: cycleStartTimeIso });
 
-    shouldContinue = !shutdownManager.isShuttingDown();
+    const cycleStartTimestamp = Date.now();
+    let cycleResult = null;
+    let cycleError = null;
+
+    try {
+      cycleResult = await runNightShiftWorkflow(cycleRunId);
+    } catch (err) {
+      cycleError = err.message;
+      console.error(`❌ Cycle #${cycleCount} failed:`, cycleError);
+    }
+
+    const cycleEndTimeIso = new Date().toISOString();
+    const cycleDurationMs = Date.now() - cycleStartTimestamp;
+
+    logEvent(sessionRunId, "CYCLE_COMPLETE", {
+      cycleCount,
+      cycleRunId,
+      cycleStartTime: cycleStartTimeIso,
+      cycleEndTime: cycleEndTimeIso,
+      durationMs: cycleDurationMs,
+      success: !cycleError,
+      result: cycleResult,
+      error: cycleError
+    });
+
+    if (cycleError) {
+      console.log(`❌ Cycle #${cycleCount} completed with error in ${Math.round(cycleDurationMs / 1000)}s.`);
+    } else {
+      console.log(`✅ Cycle #${cycleCount} completed successfully in ${Math.round(cycleDurationMs / 1000)}s.`);
+    }
+
+    shouldContinue = !shutdownManager.isShuttingDown;
     if (!shouldContinue) {
       break;
     }
@@ -159,33 +157,36 @@ async function runAutonomousLoop(durationHours, intervalMinutes) {
     const sleepSliceMs = 1000;
     while ((Date.now() - sleepStart) < nextInterval && shouldContinue) {
       await new Promise(resolve => setTimeout(resolve, sleepSliceMs));
-      shouldContinue = !shutdownManager.isShuttingDown();
+      shouldContinue = !shutdownManager.isShuttingDown;
     }
 
-    shouldContinue = !shutdownManager.isShuttingDown();
+    shouldContinue = !shutdownManager.isShuttingDown;
   }
 
   console.log("🌙 Night Shift Autonomous Mode finished gracefully.");
   logEvent(sessionRunId, "SESSION_FINISHED", { totalCycles: cycleCount });
+  process.removeListener("SIGINT", handleSigint);
+  process.removeListener("SIGTERM", handleSigterm);
 }
 
-async function main() {
+export async function main() {
   const { resumeRunId, watchMode, durationHours, intervalMinutes } = parseArguments();
 
   if (resumeRunId) {
-    await handleResume(resumeRunId);
-    return;
+    return await handleResume(resumeRunId);
   }
 
   if (!watchMode) {
-    await handleWorkflowRun();
-    return;
+    return await handleWorkflowRun();
   }
 
-  await runAutonomousLoop(durationHours, intervalMinutes);
+  return await runAutonomousLoop(durationHours, intervalMinutes);
 }
 
-main().catch(error => {
-  console.error("❌ Workflow failed:", error);
-  process.exitCode = 1;
-});
+const isDirectExecution = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.url.replace(/^file:\/\/\/?/, ""));
+if (isDirectExecution) {
+  main().catch(error => {
+    console.error("❌ Workflow failed:", error);
+    process.exitCode = 1;
+  });
+}

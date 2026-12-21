@@ -9,12 +9,13 @@ const TIRION_EXEC = "C:\\Users\\CHANDU\\AppData\\Local\\Programs\\tirion\\tirion
 export async function invokeTirion(taskPrompt, options = {}) {
   const timeoutMs = options.timeoutMs || 300000;
   const cwd = options.cwd || process.cwd();
+  const spawnProcess = options.spawnProcess || spawn;
 
   console.log("🛠️ Invoking Tirion CLI with absolute executable path...");
 
   return new Promise((resolve) => {
     const args = ["--prompt", taskPrompt];
-    const child = spawn(TIRION_EXEC, args, {
+    const child = spawnProcess(TIRION_EXEC, args, {
       cwd,
       shell: false,
       env: process.env

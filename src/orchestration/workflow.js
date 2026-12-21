@@ -5,7 +5,14 @@ import { invokeTirion } from "../integrations/tirion.js";
 import { spawn } from "child_process";
 import fs from "fs";
 
-export async function runNightShiftWorkflow(runId = "run-" + Date.now(), resumeRunId = null) {
+export async function runNightShiftWorkflow(runId = "run-" + Date.now(), resumeRunId = null, dependencies = {}) {
+  const {
+    fetchIssues = fetchSonarIssues,
+    getGatewayModel = gatewayModel,
+    runPlanner = runAgent,
+    runTirion = invokeTirion,
+    spawnProcess = spawn
+  } = dependencies;
   let existingCheckpoint = null;
   if (resumeRunId) {
     existingCheckpoint = loadCheckpoint(resumeRunId);
@@ -56,7 +63,7 @@ export async function runNightShiftWorkflow(runId = "run-" + Date.now(), resumeR
     logEvent(runId, "SCAN_START", {});
 
     try {
-      issues = await fetchSonarIssues();
+      issues = await fetchIssues();
     } catch (err) {
       console.error("❌ SonarQube scan failed:", err.message);
       logEvent(runId, "SCAN_ERROR", { error: err.message });
@@ -98,7 +105,7 @@ export async function runNightShiftWorkflow(runId = "run-" + Date.now(), resumeR
   // 3. Omega Agent Planning
   let plan = existingCheckpoint && existingCheckpoint.plan ? existingCheckpoint.plan : null;
   if (currentStage === "ISSUE_SELECTED" || !plan) {
-    const provider = gatewayModel();
+    const provider = getGatewayModel();
     const plannerAgent = {
       name: "Fix Planner",
       instructions: "Analyze the technical debt issue and provide a short remediation strategy.",
@@ -109,10 +116,10 @@ export async function runNightShiftWorkflow(runId = "run-" + Date.now(), resumeR
     logEvent(runId, "PLANNING_START", { issueKey: selectedIssue.key });
 
     // Bypass failing live Omega agent planning call and use direct default remediation plan
-    let plan = "Refactor code component according to SonarQube rule requirements and best practices.";
+    plan = "Refactor code component according to SonarQube rule requirements and best practices.";
     logEvent(runId, "PLANNING_COMPLETE", { plan });
     try {
-      const agentResult = await runAgent(
+      const agentResult = await runPlanner(
         plannerAgent,
         `Plan a fix for SonarQube issue: ${selectedIssue.message} on component ${selectedIssue.component}`,
         { providers: [provider] }
@@ -172,7 +179,7 @@ IMPORTANT:
 Return a clear summary of the changes and validation results.
 follow the given instructions by the users carefully and make an analyzation in descriptive way.
 `;
-    tirionResult = await invokeTirion(taskPrompt);
+    tirionResult = await runTirion(taskPrompt);
 
     logEvent(runId, "TIRION_COMPLETE", tirionResult);
     if (!tirionResult.success) {
@@ -192,7 +199,7 @@ follow the given instructions by the users carefully and make an analyzation in 
 
   const startTime = Date.now();
   const validationResult = await new Promise((resolve) => {
-    const child = spawn(process.execPath, ["--check", "src/index.js"], {
+    const child = spawnProcess(process.execPath, ["--check", "src/index.js"], {
       shell: false,
       env: {}
     });
