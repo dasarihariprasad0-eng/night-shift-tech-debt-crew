@@ -32,8 +32,13 @@ jobs:
       - name: Run tests and generate coverage
         run: npm test
 
+      - name: Verify coverage report
+        run: |
+          ls -l coverage/lcov.info
+          head -20 coverage/lcov.info
+
       - name: SonarQube Cloud Scan
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
