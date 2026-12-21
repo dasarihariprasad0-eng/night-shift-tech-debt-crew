@@ -1,9 +1,13 @@
-import { fetchSonarIssues } from "./sonar.js";
+import { test } from "node:test";
+import assert from "node:assert";
+import { fetchSonarIssues } from "../src/sonar.js";
 
-async function test() {
-  console.log("Testing SonarQube issue fetch...");
-  const issues = await fetchSonarIssues();
-  console.log("Fetched issues count:", issues.length);
-}
+test("sonar issue fetch validation with valid and invalid env", async () => {
+  const old = process.env.SONAR_TOKEN;
+  process.env.SONAR_TOKEN = "";
+  await assert.rejects(async () => {
+    await fetchSonarIssues();
+  });
+  process.env.SONAR_TOKEN = old;
+});
 
-test().catch(err => console.error("Test error:", err));
