@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "c8 --all --include src/**/*.js --exclude src/test-*.js --exclude src/verify-*.js --reporter=lcov --reporter=text node --test test/*.test.js"
+    "test": "c8 --reporter=lcov --reporter=text --report-dir=coverage node --test"
   },
   "repository": {
     "type": "git",
