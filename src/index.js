@@ -144,8 +144,9 @@ async function main() {
     // Elapsed-time based sleep with frequent checks for Ctrl+C / SIGTERM
     const sleepStart = Date.now();
     const sleepSliceMs = 1000;
-    while ((Date.now() - sleepStart) < nextInterval && !isShuttingDown) {
+    while ((Date.now() - sleepStart) < nextInterval && shouldContinue) {
       await new Promise(resolve => setTimeout(resolve, sleepSliceMs));
+      shouldContinue = !isShuttingDown;
     }
 
     shouldContinue = !isShuttingDown;
