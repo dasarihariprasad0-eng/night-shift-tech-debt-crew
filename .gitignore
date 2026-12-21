@@ -97,3 +97,5 @@ dist
 
 # Night Shift runs directory
 runs/
+coverage/
+.nyc_output/
